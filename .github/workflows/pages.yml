@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 25
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -57,3 +57,12 @@ jobs:
           path: docs
       - uses: actions/deploy-pages@v4
         id: deployment
+        continue-on-error: true
+      # GitHub sometimes doesn't list a just-uploaded Pages artifact yet, so the
+      # first deploy reports "No artifacts named github-pages". Wait and try once more.
+      - name: Give the Pages artifact time to appear
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+      - uses: actions/deploy-pages@v4
+        id: deploy_retry
+        if: steps.deployment.outcome == 'failure'
